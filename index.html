@@ -1,0 +1,1582 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Fog Mirror</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#28233f;color:#fffaf5;font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+canvas,video{position:fixed;inset:0;width:100%;height:100%}
+#lake{background:linear-gradient(#252548,#695b8a 36%,#a36982 64%,#493861 72%,#201c38)}
+button,input,select{font:inherit;color:inherit}
+button,a,input[type=range],select{cursor:pointer}
+button{border:none;background:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffdbad;outline-offset:4px}
+#welcome{position:fixed;inset:0;display:grid;place-items:center;text-align:center;overflow:auto}
+.glass,#debug{background:#23233869;backdrop-filter:blur(18px);border:1px solid #ffffff59;border-radius:32px;padding:10px 16px;color:white;text-shadow:0 1px 4px #2a183469}
+button.glass:hover{background:#38315195}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 5px #312445}
+#hud :is(button,label,aside){pointer-events:auto}
+#actions,#brushBox,#guide,#conditions,#messages,#debug{position:absolute}
+#actions{right:20px;top:20px;display:flex;gap:8px}
+#brushBox{bottom:20px;left:20px;display:flex;align-items:center;gap:12px;font-size:14px}
+#brush{width:105px;accent-color:white}
+#guide{bottom:20px;left:50%;transform:translateX(-50%);font-size:14px;text-align:center;width:max-content;max-width:calc(100% - 410px)}
+#messages{top:92px;left:50%;transform:translateX(-50%);text-align:center;max-width:90%;font-size:14px}
+#debug{left:14px;top:110px;border-radius:16px;background:#151929d9;font-size:13px;max-height:65vh;overflow:auto}
+#debug pre{margin:0 0 12px;white-space:pre-wrap}
+#debug :is(button,select){color:#fff;background:#433957;border-radius:6px;border:1px solid #aaa;padding:4px}
+@media(max-width:1000px){#guide{bottom:92px;max-width:90%}}
+#welcome{padding:42px 22px 66px;grid-template-columns:100%;background:linear-gradient(180deg,#110d2730,#2f204023 55%,#1d193437);text-shadow:0 2px 14px #2c193d75}
+#form{width:min(100%,500px)}
+.emblem{width:99px;filter:drop-shadow(0 1px 9px #fff2cc77);display:block;margin:auto}
+h1{font:normal clamp(57px,10vw,100px)/1.07 "Times New Roman",serif;letter-spacing:-.052em;word-spacing:.045em;margin:6px 0 0;padding-right:.05em}
+.intro{font-size:clamp(16px,1.4vw,19px);line-height:1.5;letter-spacing:.005em;margin:14px 0 34px}
+.fields{width:min(370px,100%);margin:auto}
+.fields label{display:block;text-align:left;font-weight:550;font-size:15px;margin:0 0 9px 16px}
+.search{position:relative}
+svg:not(.emblem){width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.search svg{position:absolute;top:50%;left:20px;transform:translateY(-50%);pointer-events:none;z-index:1}
+#city,#start{height:56px;width:100%;border-radius:32px}
+#city{padding:0 17px 0 52px;background:#38294459;backdrop-filter:blur(19px);border:1px solid #ffffff91;box-shadow:inset 0 1px 8px #fff1,0 4px 18px #3616390d}
+#city::placeholder{color:#fff9f2d9}
+#start{background:#fff9ee;color:#392e45;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px;font-weight:600;font-size:17px;box-shadow:0 5px 22px #28193329;transition:background .2s,transform .2s}
+#start:hover{background:white;transform:translateY(-1px)}
+#start:disabled{opacity:.7;cursor:progress}
+#results:not(:empty){position:absolute;top:calc(100% + 6px);z-index:2;background:#322b48f0;backdrop-filter:blur(20px);border:1px solid #ffffff5e;border-radius:19px;box-shadow:0 10px 40px #1d143745;width:100%;padding:6px;max-height:min(245px,32vh);overflow:auto}
+#results button{padding:10px 13px;width:100%;text-align:left;border-radius:13px;font-size:15px}
+#results button:is(:hover,:focus-visible){background:#ffffff24;outline-offset:-2px}
+#status{font-size:15px;margin:14px 0 0}
+#status:empty{display:none}
+#privacy{display:flex;justify-content:center;align-items:center;gap:7px;margin:24px auto 0;font-size:14px;color:#fffaf5ed}
+#privacy svg{width:16px;height:16px}
+footer{position:absolute;bottom:22px;left:28px;right:28px;display:flex;justify-content:flex-end;color:#fffaf5c9;font-size:13px}
+footer a{color:inherit;text-decoration:none}
+footer a:hover,#change,#retry,#cancel{text-decoration:underline;text-underline-offset:3px}
+#conditions{left:20px;top:20px;font-size:14px;border-radius:22px;max-width:calc(100% - 194px)}
+#conditions strong{font-weight:600;font-size:16px}
+#change,#retry{font-size:13px;padding:0;pointer-events:auto}
+#change{display:block;margin-top:4px}
+#cancel{margin-top:12px}
+#welcome:has(#cancel:not([hidden])){background:#271f45a3;backdrop-filter:blur(24px)}
+@media(max-height:640px){
+  .intro{margin:8px 0 16px}.emblem{width:64px}h1{font-size:60px}
+  #welcome{padding:15px 18px 52px}footer{position:static;grid-row:2;align-self:end;width:100%;margin:18px 0 -32px}
+  #privacy{margin-top:15px}
+}
+@media(max-width:550px){
+  footer{font-size:11px;left:16px;right:16px}#privacy{font-size:12px}
+  #conditions{left:9px;top:9px;max-width:calc(100% - 146px);padding:10px;font-size:12px}
+  #actions{right:9px;top:9px;font-size:13px}#actions button{padding:9px 12px}
+  #messages{top:145px;width:88%}#debug{max-width:92vw;overflow-wrap:anywhere}
+}
+@media(prefers-reduced-motion:reduce){#start{transition:none}}
+</style>
+<canvas id="lake" aria-hidden="true"></canvas>
+<video id="video" muted playsinline hidden></video>
+<canvas id="mirror" hidden></canvas>
+<main id="welcome">
+<form id="form">
+<svg class="emblem" viewBox="0 0 104 64" fill="none" aria-hidden="true">
+  <path d="M55 9a21 21 0 1 0 18 30A22 22 0 0 1 55 9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+  <g fill="currentColor"><path d="M68 7q1 11 8 12-7 1-8 12-1-11-8-12 7-1 8-12M22 25q1 7 6 8-5 1-6 8-1-7-6-8 5-1 6-8M83 30q.8 5 4 6-3.2.5-4 6-.6-5.5-4-6 3.4-1 4-6"/>
+  <circle cx="29" cy="15" r="1.4"/><circle cx="77" cy="49" r="1.3"/></g>
+</svg>
+<h1>Fog Mirror</h1>
+<p class="intro">Your mirror changes with the weather<br>and local time in your city.</p>
+<div class="fields">
+<label for="city">Enter your city</label>
+<div class="search">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+<input type="text" id="city" placeholder="e.g. Montreal, Paris, Hanoi" autocomplete="off" spellcheck="false" maxlength="140" aria-controls="results" aria-describedby="status">
+<div id="results" role="group" aria-label="City matches" aria-live="polite"></div>
+</div>
+<button id="start"><span id="startText">Start</span>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+<button type="button" id="cancel" hidden>Cancel</button>
+<p id="status" role="status"></p>
+</div>
+<p id="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Camera and microphone data stay on your device.</p>
+</form>
+<footer>
+<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo</a></footer>
+</main>
+<section id="hud" hidden aria-label="Mirror controls">
+<div id="conditions" class="glass">
+<strong id="place"></strong><div id="reading"></div>
+<span id="weatherStatus" role="status"></span> <button id="retry" hidden>Retry</button>
+<button id="change">Change city</button>
+</div>
+<div id="actions">
+<button class="glass" id="clear" title="Clear mirror (C)">Clear</button>
+<button class="glass" id="exit" title="Return to start (Esc)">Exit</button>
+</div>
+<div class="glass" id="messages" role="status" hidden></div>
+<div class="glass" id="guide">Blow or hold Space to fog · Point with one index finger to draw · Open palm to wipe · Make a heart for magic</div>
+<label class="glass" id="brushBox">brush <input id="brush" type="range" min="7" max="38" value="15"></label>
+<aside id="debug" hidden><pre id="stats"></pre>
+<button id="hearts">Heart</button> <button id="petals">Flower</button>
+<select id="timeMode" aria-label="Simulate time"><option value="">Time</option><option>night</option><option>sunrise</option><option>daylight</option><option>sunset</option></select>
+<select id="weatherMode" aria-label="Simulate weather"><option value="">Weather</option><option>clear</option><option>rain</option><option>snow</option></select>
+</aside>
+</section>
+<script id="rules">
+'use strict';
+const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+function getTimeOfDay(localHour) {
+  if(localHour<5 || localHour>=18) return 'night';
+  if(localHour<8) return 'sunrise';
+  return localHour<16?'daylight':'sunset';
+}
+function classifyWeather(w) {
+  if(w.snowfall>0 || [71,73,75,77,85,86].includes(w.weather_code)) return 'snow';
+  if(w.rain>0 || w.showers>0 || [51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,97,99].includes(w.weather_code)) return 'rain';
+  return 'clear';
+}
+function cityTime(timeZone,date=new Date()) {
+  return new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
+}
+function validZone(zone) {
+  if(typeof zone!=='string'||!zone) return false;
+  try{cityTime(zone);return true}catch{return false}
+}
+function parseCities(data) {
+  if(!data || typeof data!=='object' || Array.isArray(data) || data.error) throw Error('Invalid lookup');
+  if(!Object.hasOwn(data,'results')) return [];
+  if(!Array.isArray(data.results)) throw Error('Invalid results');
+  return data.results.filter(c=>c && typeof c.name==='string' && c.name.trim() &&
+    Number.isFinite(c.latitude) && Number.isFinite(c.longitude) &&
+    Math.abs(c.latitude)<=90 && Math.abs(c.longitude)<=180 && validZone(c.timezone));
+}
+function parseWeather(data) {
+  const w=data?.current;
+  if(!validZone(data?.timezone) || !w || !Number.isFinite(w.temperature_2m) ||
+    !Number.isInteger(w.weather_code) || w.weather_code<0 || w.weather_code>99 ||
+    ![w.rain,w.snowfall,w.showers].every(n=>Number.isFinite(n) && n>=0)) throw Error('Invalid current weather');
+  return w;
+}
+const mix = (a,b,t) => ({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+const clamp = x => Math.max(0, Math.min(1,x));
+function handInfo(p) {
+  const size = dist(p[0],p[9]) || 1;
+  const fingers=[8,12,16,20];
+  // Compare lengths in the hand's own scale, regardless of wrist rotation.
+  const straight=fingers.filter(i=>{
+    const base=p[i-3],joint=p[i-2],tip=p[i];
+    return dist(tip,p[0])>dist(joint,p[0])+.06*size &&
+      dist(tip,base)>.80*(dist(joint,base)+dist(tip,joint));
+  });
+  const thumbGap=dist(p[4],p[8])/size;
+  return {p, size, width:Math.max(size,dist(p[5],p[17])),
+    pointing:straight.length===1 && straight[0]===8 && thumbGap>.38,
+    openPalm:straight.length>=3 && thumbGap>.38,
+    fist:fingers.every(i=>dist(p[i],p[0])<dist(p[i-2],p[0])),thumbGap};
+}
+function pointingPen(previous,hands,now,screenWidth){
+  // Follow the closest pointing fingertip if the two hands change order.
+  let tip=null,travel=Infinity;
+  for(const hand of hands){
+    if(!hand.pointing) continue;
+    const d=previous?dist(previous.target,hand.p[8]):0;
+    if(d<travel){tip=hand.p[8];travel=d}
+  }
+  if(!tip) return null;
+  if(!previous || now-previous.seen>250 || travel>.3*screenWidth){
+    return {target:tip,star:tip,raw:tip,brush:tip,last:tip,fresh:true,seen:now};
+  }
+  previous.target=tip;
+  previous.seen=now;
+  return previous;
+}
+const PALM={graceMs:250,radius:1.9,opacity:.76,step:.30};
+function palmStroke(previous,hands,now,screenWidth,pixelRatio,stamp){
+  if(previous && now-previous.seen>PALM.graceMs) previous=null;
+  // Prefer the same palm when the detector swaps the order of two hands.
+  let point,width,travel=Infinity;
+  for(const h of hands){
+    if(!h.openPalm) continue;
+    const center=mix(h.p[0],h.p[9],.65);
+    const distance=previous?dist(previous.point,center):0;
+    if(distance<travel){
+      point=center;
+      width=h.width;
+      travel=distance;
+    }
+  }
+  // Keep the last position briefly without erasing on unobserved frames.
+  if(!point) return hands.some(h=>h.fist || h.thumbGap<=.38)?null:previous;
+  if(!previous || travel>screenWidth*.30){
+    return {point,width,seen:now,active:false};
+  }
+  // Ignore tiny tracking jitter, accumulating movement from the last stamp.
+  if(travel<2*pixelRatio) return {...previous,seen:now};
+  width=previous.width*.35+width*.65;
+  const radius=width*PALM.radius;
+  const steps=Math.min(40,Math.ceil(travel/(radius*PALM.step)));
+  // Give the first sweep a strong imprint. Scale subsequent stamps by
+  // distance so a slow hand and a fast hand clear a similar amount.
+  const opacity=1-(1-PALM.opacity)**(travel/(steps*radius*PALM.step));
+  for(let i=1;i<=steps;i++){
+    const pos=mix(previous.point,point,i/steps);
+    stamp(pos.x,pos.y,radius,!previous.active && i===1?PALM.opacity:opacity,.43);
+  }
+  return {point,width,seen:now,active:true};
+}
+// One reading per 20 ms of microphone audio, independent of camera frame rate.
+const BREATH={windowMs:20,calibrateMs:2000,holdMs:300,minLevel:.010};
+function breathState(){
+  return {calibration:[],floor:0,threshold:0,started:false,held:0,strength:0,level:0};
+}
+function breathSample(b,level,blocked=false) {
+  b.level=level;
+  b.strength=0;
+  if(b.calibration){
+    const levels=b.calibration;
+    levels.push(level);
+    if(levels.length*BREATH.windowMs<BREATH.calibrateMs) return;
+    // A brief sound during setup shouldn't set the floor for the session.
+    levels.sort((a,b)=>a-b);
+    b.floor=levels[Math.floor(levels.length*.75)];
+    b.calibration=null;
+    return;
+  }
+  // Require both an absolute level and a clear rise above ambient noise.
+  b.threshold=Math.max(BREATH.minLevel,b.floor+.006,b.floor*2.5);
+  if(blocked || level<b.threshold*(b.held>=BREATH.holdMs ? .8 : 1)){
+    b.started=false;
+    b.held=0;
+    if(!blocked) b.floor+=(level-b.floor)*(level<b.floor ? .012 : .035);
+    return;
+  }
+  // The first loud window can contain just the tail of a quiet period.
+  // Count elapsed time from detection, without crediting that partial window.
+  if(!b.started){b.started=true;return}
+  b.held+=BREATH.windowMs;
+  if(b.held>=BREATH.holdMs){
+    b.strength=.25+.75*clamp((level-b.threshold)/(2*b.threshold));
+  }
+}
+function cover(w,h,vw,vh) {
+  const scale = Math.max(w/vw,h/vh);
+  return {x:(w-vw*scale)/2,y:(h-vh*scale)/2,w:vw*scale,h:vh*scale};
+}
+function project(point,rect) {
+  return {x:rect.x+(1-point.x)*rect.w,y:rect.y+point.y*rect.h};
+}
+function supportsVisionCanvas(canvas){
+  try{
+    const gl=canvas.getContext('webgl2');
+    return !!gl && !gl.isContextLost();
+  }catch{return false}
+}
+function graphicsFailure(error){
+  return /webgl|gl.context|activeTexture|gpu.service/i.test(String(error));
+}
+const HEART = {
+  tipGap:.55, minOpening:.45, maxOpening:2.05, tilt:.52,
+  minSpan:1.15, asymmetry:.85, sizeRatio:1.85,
+  hold:500, release:200, gap:280, cooldown:2000
+};
+function heartCenter(hands,c=HEART) {
+  if(hands.length!==2 || hands.some(h=>h.fist || h.thumbGap<.38)) return null;
+  const [a,b]=hands, size=(a.size+b.size)/2;
+  if(Math.max(a.size,b.size)>c.sizeRatio*Math.min(a.size,b.size)) return null;
+  const top=mix(a.p[8],b.p[8],.5), bottom=mix(a.p[4],b.p[4],.5);
+  const opening=(bottom.y-top.y)/size;
+  const center=mix(top,bottom,.5);
+  const l=a.p[9], r=b.p[9];
+  if(dist(a.p[8],b.p[8])>size*c.tipGap || dist(a.p[4],b.p[4])>size*c.tipGap ||
+     opening<c.minOpening || opening>c.maxOpening || Math.abs(top.x-bottom.x)>size*c.tilt ||
+     Math.abs(l.x-r.x)<size*c.minSpan || (l.x-center.x)*(r.x-center.x)>=0 ||
+     Math.abs(l.y-r.y)>size*c.asymmetry || Math.abs(l.x+r.x-2*center.x)>size*c.asymmetry) return null;
+  return center;
+}
+function heartState(){
+  return {since:null,last:null,absent:null,locked:false,until:0,held:0,candidate:false};
+}
+function updateHeart(state,candidate,now,c=HEART) {
+  state.candidate=candidate;
+  if(!candidate){
+    state.absent??=now;
+    state.since=null;
+    state.held=0;
+    if(now-state.absent>=c.release) state.locked=false;
+    return false;
+  }
+  if(state.since==null || now-state.last>c.gap) state.since=now;
+  state.absent=null;
+  state.last=now;
+  state.held=now-state.since;
+  if(state.locked || state.held<c.hold || now<state.until) return false;
+  state.locked=true;
+  state.until=now+c.cooldown;
+  return true;
+}
+</script>
+<script>
+'use strict';
+const $ = id=>document.getElementById(id);
+const screenCtx = $('mirror').getContext('2d',{alpha:false});
+const video = $('video');
+const layer = ()=>document.createElement('canvas').getContext('2d');
+const fog = layer(), frost = layer();
+const frostScale=.25;
+const faceInterval=5;
+let W,H,dpr,rect, session=null;
+const rnd = (lo,hi)=>lo+Math.random()*(hi-lo);
+
+function message(s,key,value) {
+  if (session!==s) return;
+  s.messages[key]=value;
+  const el=$('messages');
+  el.textContent=Object.values(s.messages).filter(Boolean).join(' · ');
+  el.hidden=!el.textContent;
+}
+function resize(s) {
+  dpr=Math.min(devicePixelRatio,2);
+  W=Math.round(innerWidth*dpr);
+  H=Math.round(innerHeight*dpr);
+  const previous=layer();
+  if(s.ready){
+    previous.canvas.width=fog.canvas.width;
+    previous.canvas.height=fog.canvas.height;
+    previous.drawImage(fog.canvas,0,0);
+  }
+  for(const ctx of [screenCtx,fog,frost,person]){
+    const scale=ctx===frost?frostScale:1;
+    ctx.canvas.width=Math.max(1,Math.round(W*scale));
+    ctx.canvas.height=Math.max(1,Math.round(H*scale));
+  }
+  if(s.ready) fog.drawImage(previous.canvas,0,0,W,H);
+  else {
+    fog.fillStyle='rgba(255,255,255,.55)';
+    fog.fillRect(0,0,W,H);
+  }
+  rect=cover(W,H,video.videoWidth,video.videoHeight);
+  s.mouth=s.target={x:W*.5,y:H*.59};
+  s.skyName=null;
+  s.pen=s.palm=null;
+  s.ready=true;
+}
+// Each environment is painted once into a texture. Only weather, stars and
+// cross-fades need updating while the camera runs.
+const palettes={
+  twilight:['#21274f','#66659f','#ea94ab','#ffae81','#ffdfb3','#695382','#211f40'],
+  night:['#090e2a','#232756','#3c417d','#655894','#b99fcb','#393866','#10132e'],
+  sunrise:['#7475ae','#b19aca','#f6b3bb','#ffceab','#fff0c1','#907297','#3f385e'],
+  daylight:['#518ccc','#7cb5e4','#a8d5f2','#cce7fa','#f2f3f4','#627fa5','#263f62'],
+  sunset:['#493d7f','#96619a','#ed8592','#ffa069','#ffe79c','#87517a','#342448']
+};
+function seeded(seed){
+  return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+}
+const randomField=Float32Array.from({length:65536},seeded(371));
+function noise(x,y){
+  const i=Math.floor(x),j=Math.floor(y);
+  let a=x-i,b=y-j;
+  a=a*a*(3-2*a);b=b*b*(3-2*b);
+  const k=i+j*256,f=randomField;
+  return (1-b)*((1-a)*f[k&65535]+a*f[(k+1)&65535])+
+    b*((1-a)*f[(k+256)&65535]+a*f[(k+257)&65535]);
+}
+function terrain(x,y,octaves,gain=.53){
+  let n=0,amp=.5;
+  for(let i=0;i<octaves;i++){
+    n+=(noise(x,y)-.5)*amp;
+    x=x*2.07+23;y=y*2.03+19;amp*=gain;
+  }
+  return n;
+}
+function environment(mode,width,height) {
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true}),rand=seeded(553);
+  const scale=Math.min(1,1900/width,1280/height);
+  const w=canvas.width=Math.round(width*scale),h=canvas.height=Math.round(height*scale);
+  const edge=Math.min(w,h),water=Math.round(.685*h);
+  const colors=palettes[mode],night=mode==='night',day=mode==='daylight';
+  const sx=w*(w<h?.85:.766),sy=h*(night?.21:day?.265:w<h?.385:.472);
+  const sky=ctx.createLinearGradient(0,0,0,water);
+  [0,.43,.72,.90,1].forEach((v,i)=>sky.addColorStop(v,colors[i]));
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,w,h);
+  function glow(x,y,r,color){
+    const g=ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,color+'b0');g.addColorStop(.35,color+'50');g.addColorStop(1,color+'00');
+    ctx.fillStyle=g;
+    ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  glow(sx,sy,.49*edge,night?'#989cf6':day?'#fffafa':'#ffba77');
+  // Fractal vapor, stretched along the horizon.
+  const mist=layer(), mw=mist.canvas.width=Math.ceil(w*.55),mh=mist.canvas.height=Math.ceil(water*.55);
+  const pixels=mist.createImageData(mw,mh);
+  for(let y=0;y<mh;y++){
+    const v=y/mh;
+    for(let x=0;x<mw;x++){
+      const u=x/mw,off=4*(y*mw+x);
+      const bend=terrain(u*4+1,v*6,4);
+      const n=terrain(u*5+bend*1.4,v*(9+13*v)+bend*1.9,7,.57);
+      const a=clamp((n+.12)*2.6)*(.2+.8*v)*(.45+Math.abs(u-.5));
+      pixels.data[off]=day?255:night?159:255;
+      pixels.data[off+1]=day?255:night?155:173+v*30;
+      pixels.data[off+2]=day?255:night?224:207-v*37;
+      pixels.data[off+3]=a*(day?206:night?65:130);
+    }
+  }
+  mist.putImageData(pixels,0,0);
+  ctx.drawImage(mist.canvas,0,0,w,water);
+  glow(sx,sy,edge*.19,night?'#cddaff':'#fff2be');
+  ctx.fillStyle=night?'#fffaff':'#fff8d5';
+  ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=edge*.03;
+  ctx.beginPath();ctx.arc(sx,sy,edge*(day?.042:.033),0,Math.PI*2);ctx.fill();
+  ctx.shadowBlur=0;
+  if(mode==='twilight'){
+    for(let i=0;i<480;i++){
+      const x=rand()*w,y=rand()*h*.5;
+      ctx.globalAlpha=(.2+.76*rand())*(1-y/(h*.56));
+      ctx.fillStyle='#fff8e8';
+      ctx.beginPath();ctx.arc(x,y,(.26+rand()**4*1.22)*edge/880,0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=.83;
+    ctx.shadowBlur=9;ctx.shadowColor='#fff5cf';
+    for(const [x,y,r] of [[.148,.215,5],[.271,.11,3],[.85,.298,6],[.681,.173,3],[.093,.4,3],[.941,.124,3],[.31,.39,4],[.61,.31,3]]){
+      star(ctx,x*w,y*h,r*edge/850);
+    }
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+  }
+  // Successively closer shores and a broken treeline.
+  for(let j=0;j<6;j++){
+    const ridge=new Float32Array(w);
+    const level=[.609,.63,.646,.66,.675,.685][j];
+    const shore=Math.round(h*level);
+    const depth=[.26,.41,.57,.74,.84,1][j];
+    for(let x=0;x<w;x++){
+      const u=x/w;
+      const side=Math.pow(Math.abs(u-.52)*2,1.6);
+      const profile=terrain(u*(3+j*.67)+51*j,12+j,9,.55);
+      const peaks=(.035+.13*side)+profile*(.13+.13*side)+
+        .026*Math.sin(10*u+j*2.51) - j*.013;
+      const inland=.59-Math.min(1-u,u)-j*.07;
+      const size=Math.max(0,peaks)*clamp(inland*11);
+      ridge[x]=shore-size*h;
+    }
+    const mountain=ctx.createLinearGradient(0,shore-.18*h,0,shore);
+    mountain.addColorStop(0,j<3?colors[5]:colors[6]);
+    mountain.addColorStop(1,j<4?colors[5]:colors[6]);
+    ctx.fillStyle=mountain;
+    ctx.globalAlpha=depth;
+    ctx.beginPath();
+    ctx.moveTo(0,shore);
+    for(let x=0;x<w;x++) ctx.lineTo(x,ridge[x]);
+    ctx.lineTo(w,shore);ctx.fill();
+    if(j>=2){
+      for(let x=0;x<w;x+=.5+rand()*1.4){
+        const y=ridge[Math.floor(x)];
+        if(y>shore-3) continue;
+        const size=(1+rand()**2*2)*edge*.0016*(j-1);
+        ctx.beginPath();ctx.moveTo(x-size*.22,y+2);ctx.lineTo(x,y-size);
+        ctx.lineTo(x+size*.22,y+2);ctx.fill();
+      }
+    }
+    ctx.globalAlpha=1;
+    if(j<5){
+      const haze=ctx.createLinearGradient(0,shore-edge*.044,0,shore);
+      haze.addColorStop(0,colors[4]+'00');haze.addColorStop(1,colors[4]+(night?'18':'38'));
+      ctx.fillStyle=haze;
+      ctx.fillRect(0,shore-edge*.044,w,edge*.044);
+    }
+  }
+  if(!night && !day){
+    glow(sx,sy,edge*.27,'#ffce86');
+    ctx.fillStyle='#fff5cd';
+    ctx.beginPath();ctx.arc(sx,sy,edge*.032,0,Math.PI*2);ctx.fill();
+  }
+  // Reflect a cropped slice of the sky. Rows shift with the waves.
+  const reflection=layer();
+  reflection.canvas.width=w;reflection.canvas.height=water;
+  reflection.drawImage(canvas,0,0);
+  ctx.fillStyle=colors[6];ctx.fillRect(0,water,w,h-water);
+  for(let y=water;y<h;y++){
+    const t=(y-water)/(h-water);
+    const offset=(rand()-.5)*(.006+.052*t)*edge;
+    const v=water-1-(y-water)*.84+(rand()-.5)*(3+16*t);
+    ctx.globalAlpha=.9-.45*t;
+    ctx.drawImage(reflection.canvas,0,Math.max(0,Math.min(water-1,v)),w,1,offset-25,y,w+50,1);
+  }
+  ctx.globalAlpha=1;
+  const tint=ctx.createLinearGradient(0,water,0,h);
+  tint.addColorStop(0,colors[5]+'33');tint.addColorStop(1,colors[6]+'eb');
+  ctx.fillStyle=tint;ctx.fillRect(0,water,w,h-water);
+  for(let i=0;i<4800;i++){
+    const t=rand(),x=rand()*w, y=water+t*(h-water);
+    ctx.fillStyle=rand()>.36?colors[4]:colors[6];
+    ctx.globalAlpha=rand()*.18;
+    ctx.fillRect(x,y,(.001+.046*t)*rand()*edge,.35+1.3*t);
+  }
+  for(let i=0;i<1100;i++){
+    const t=rand()**1.6, x=sx+(rand()+rand()+rand()-1.5)*edge*(.022+.2*t);
+    ctx.fillStyle=night?'#b6cafa':'#ffe2a9';
+    ctx.globalAlpha=(1-t)**2*rand()*(day?.15:.76);
+    ctx.fillRect(x,water+t*(h-water),rand()*(3+12*t),.5+rand()**4*2);
+  }
+  ctx.globalAlpha=1;
+  // Pine boughs in silhouette anchor the near shore.
+  function pine(x,y,size){
+    ctx.beginPath();ctx.moveTo(x,y-size);ctx.lineTo(x-.011*size,y);ctx.lineTo(x+.011*size,y);ctx.fill();
+    const branches=size>100?120:28;
+    for(let i=0;i<branches;i++){
+      const f=(i+1)/(branches+2);
+      const dir=i%2?1:-1;
+      const reach=dir*(.12+rand()*.11)*size*(f**.74);
+      const base=y-size+size*f*.91;
+      ctx.beginPath();ctx.moveTo(x,base-size*.034);
+      for(let k=0;k<=13;k++){
+        const u=k/13;
+        ctx.lineTo(x+u*reach,base+size*(.065*u+(.06*rand()-.045)*f));
+      }
+      for(let k=13;k>=0;k--){
+        const u=k/13;
+        ctx.lineTo(x+u*reach,base+size*(.07*u+rand()*.068*f));
+      }
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle=night?'#0a0c23':day?'#233f57':'#201c38';
+  for(const side of [1,-1]){
+    ctx.save();
+    if(side<0){ctx.translate(w,0);ctx.scale(-1,1)}
+    for(let i=0;i<95;i++){
+      const u=rand()**1.45, x=u*w*(side<0?.36:.32);
+      const y=h*((side<0?.83:.77)+.29*u)+terrain(u*6,16,5)*edge*.07;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w*.06,y+h*.075);
+      ctx.lineTo(x+w*.06,h);ctx.lineTo(x-w*.045,h);ctx.lineTo(x-w*.045,y+h*.04);ctx.fill();
+      pine(x,y+3,edge*(.025+(.12+.16*rand())*(1-u)**3*rand()));
+    }
+    for(const [x,y,size] of [[.009,.87,.45],[.052,.91,.31],[.102,.96,.24],[.159,1,.156],[.23,1.04,.11]]){
+      pine(w*x,h*y,edge*size*(side<0?.71:1));
+    }
+    ctx.restore();
+  }
+  if(mode==='twilight'){
+    const shade=ctx.createRadialGradient(w*.5,h*.51,0,w*.5,h*.51,.48*edge);
+    shade.addColorStop(0,'#28163589');shade.addColorStop(1,'#28163500');
+    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+  }
+  return canvas;
+}
+let backdropTimer;
+function welcomeScene(){
+  const canvas=$('lake'),ratio=Math.min(2,devicePixelRatio);
+  const texture=environment('twilight',innerWidth*ratio,innerHeight*ratio);
+  canvas.width=texture.width;canvas.height=texture.height;
+  canvas.getContext('2d',{willReadFrequently:true}).drawImage(texture,0,0);
+}
+welcomeScene();
+function changeSky(s,now) {
+  if(s.skyName===s.time) return;
+  s.oldSky=s.sky;
+  s.sky=environment(s.time,W,H);
+  s.changed=now;
+  s.skyName=s.time;
+}
+function atmosphere(s,now,dt) {
+  const ctx=screenCtx;
+  changeSky(s,now);
+  ctx.save();
+  const fade=clamp((now-s.changed)/2200);
+  if(s.oldSky && fade<1){
+    ctx.drawImage(s.oldSky,0,0,W,H);
+    ctx.globalAlpha=fade*fade*(3-2*fade);
+  }else s.oldSky=null;
+  ctx.drawImage(s.sky,0,0,W,H);
+  ctx.globalAlpha=1;
+  s.rainShade+=((s.mode==='rain'?.19:0)-s.rainShade)*Math.min(1,dt*2.6);
+  ctx.fillStyle='rgba(24,27,58,'+s.rainShade+')';
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#fff';
+  if(s.mode==='clear'){
+    if(s.time==='night') for(const p of s.drops){
+      ctx.globalAlpha=fade*(.48+.43*Math.sin(now*.0018+p.a));
+      ctx.beginPath();
+      ctx.arc(p.u*W,p.v*H*.54,p.r*dpr*.42,0,Math.PI*2);
+      ctx.fill();
+    }
+  }else{
+    const rain=s.mode==='rain';
+    ctx.strokeStyle='white';
+    for(const p of s.drops){
+      const speed=(rain?510:28)*p.speed*dpr;
+      p.y=(p.y+dt*speed/(H+60*dpr))%1;
+      const y=p.y*(H+60*dpr)-30*dpr;
+      const x=(p.u*W+(rain?-y*.14:Math.sin(now*.001+p.a)*26*dpr)+W)%W;
+      ctx.globalAlpha=p.alpha*(rain?.57:1);
+      ctx.beginPath();
+      if(rain){
+        const length=p.r*7*dpr;
+        ctx.lineWidth=.85*dpr;
+        ctx.moveTo(x,y);
+        ctx.lineTo(x-length*.14,y+length);
+        ctx.stroke();
+      }else{
+        ctx.arc(x,y,p.r*dpr,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+function weatherParticles(){
+  return Array.from({length:235},()=>({u:Math.random(),v:Math.random(),y:Math.random(),a:rnd(0,36),
+    r:rnd(.6,3.35),alpha:rnd(.26,.9),speed:rnd(.52,1.95)}));
+}
+function camera(ctx) {
+  ctx.save();
+  ctx.translate(W,0);
+  ctx.scale(-1,1);
+  ctx.drawImage(video,rect.x,rect.y,rect.w,rect.h);
+  ctx.restore();
+}
+function blob(x,y,r,opacity,softness) {
+  const gradient=fog.createRadialGradient(x,y,r*(1-softness),x,y,r);
+  gradient.addColorStop(0,'rgba(255,255,255,'+opacity+')');
+  gradient.addColorStop(1,'rgba(255,255,255,0)');
+  fog.fillStyle=gradient;
+  fog.fillRect(x-r,y-r,2*r,2*r);
+}
+// Blur one disc once. Scaling its transparent padding along with the disc
+// keeps the blur at 60% of each blob's radius, including on HiDPI screens.
+function makeMistStamp(){
+  const ctx=layer(),radius=64,half=radius*3;
+  ctx.canvas.width=ctx.canvas.height=half*2;
+  ctx.filter='blur('+(.60*radius)+'px)';
+  ctx.fillStyle='white';
+  ctx.beginPath();
+  ctx.arc(half,half,radius,0,Math.PI*2);
+  ctx.fill();
+  return ctx.canvas;
+}
+const mistStamp=makeMistStamp();
+function breathe(s,strength) {
+  const reach=Math.min(W,H)*.43;
+  fog.save();
+  fog.globalAlpha=.36;
+  for(let i=0;i<12;i++){
+    const a=rnd(0,Math.PI*2), r=reach*Math.random();
+    const x=s.mouth.x+1.45*r*Math.cos(a),y=s.mouth.y+reach*.09+r*Math.sin(a);
+    const radius=reach*rnd(.24,.56)*(.55+.45*strength);
+    fog.drawImage(mistStamp,x-3*radius,y-3*radius,6*radius,6*radius);
+  }
+  fog.restore();
+}
+function condensation(s) {
+  s.mouth=mix(s.mouth,s.target,.4);
+  // Keep the mask intact between breaths, drawing, wiping and Clear.
+  const strength=s.space?1:s.breath.strength;
+  if(!s.pen && !s.palm?.active && strength && s.frames%2===0) breathe(s,strength);
+  const w=frost.canvas.width,h=frost.canvas.height;
+  frost.save();
+  frost.clearRect(0,0,w,h);
+  frost.filter='blur('+(18*dpr*frostScale)+'px) brightness(1.18)';
+  frost.drawImage(screenCtx.canvas,0,0,w,h);
+  frost.filter='none';
+  frost.fillStyle='rgba(242,238,231,.62)';
+  frost.fillRect(0,0,w,h);
+  frost.globalCompositeOperation='destination-in';
+  frost.drawImage(fog.canvas,0,0,w,h);
+  frost.restore();
+  screenCtx.drawImage(frost.canvas,0,0,W,H);
+}
+function draw(s) {
+  const p=s.pen;
+  if(!p) return;
+  p.star=mix(p.star,p.target,.55);
+  p.raw=mix(p.raw,p.target,.45);
+  const next=mix(p.brush,p.raw,.22);
+  if(!p.fresh && dist(next,p.brush)<.0006*W) return;
+  const mid=mix(p.brush,next,.5);
+  fog.save();
+  fog.globalCompositeOperation='destination-out';
+  fog.lineWidth=2*Number($('brush').value)*dpr;
+  fog.lineCap='round';
+  if(p.fresh){
+    fog.beginPath();
+    fog.arc(p.brush.x,p.brush.y,fog.lineWidth/2,0,Math.PI*2);
+    fog.fillStyle='white';
+    fog.fill();
+  }
+  fog.beginPath();
+  fog.moveTo(p.last.x,p.last.y);
+  fog.quadraticCurveTo(p.brush.x,p.brush.y,mid.x,mid.y);
+  fog.stroke();
+  fog.restore();
+  p.last=mid;
+  p.brush=next;
+  p.fresh=false;
+}
+function star(ctx,x,y,r) {
+  ctx.beginPath();
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4, size=i%2?r*.22:r;
+    ctx.lineTo(x+size*Math.cos(a),y+size*Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+function handsResult(s,hands,now) {
+  s.count=hands.length;
+  const center=heartCenter(hands);
+  if(updateHeart(s.heart,!!center,now)) burst(s,center,Math.random()<.5?'hearts':'petals',now);
+  if(center || s.heart.locked){
+    s.pen=s.palm=null;
+    return;
+  }
+  s.pen=pointingPen(s.pen,hands,now,W);
+  if(s.pen){s.palm=null;return}
+  fog.save();
+  fog.globalCompositeOperation='destination-out';
+  s.palm=palmStroke(s.palm,hands,now,W,dpr,blob);
+  fog.restore();
+}
+const shapes={
+  hearts:new Path2D('M0 1 C-.28 .7 -1 .2 -1 -.36 C-1 -.98 -.32 -1.15 0 -.58 C.34 -1.15 1 -.98 1 -.36 C1 .2 .28 .7 0 1'),
+  bloom:new Path2D('M0 0 C-.22 -.21 -.53 -.81 -.19 -.98 Q-.08 -1.03 0 -.93 Q.08 -1.03 .19 -.98 C.53 -.81 .22 -.21 0 0'),
+  petals:new Path2D('M0 1 Q-1.3 -.08 -.36 -.98 Q-.06 -.96 .04 -.69 Q.4 -1.17 .56 -.68 Q1 .14 0 1')
+};
+const scatterAt=1150, popDuration=1550;
+function burst(s,pt,kind,now) {
+  s.pop={kind,x:pt.x,y:pt.y,born:now};
+  const colors=kind==='hearts'?['#ff92ae','#ffd0da','#fff8f5','#ff7989']:['#ffc3d8','#ddc5ff','#ffceb1','#fffcf7'];
+  const n=Math.floor(rnd(25,41));
+  for(let i=0;i<n;i++){
+    s.particles.push({kind,born:now+scatterAt,life:rnd(2350,3100),x:pt.x+rnd(-30,30)*dpr,
+      y:pt.y+rnd(-20,20)*dpr,phase:rnd(0,6.28),spin:rnd(-3,3),dx:rnd(-.26,.26)*W,
+      dy:rnd(.22,.58)*H,r:rnd(6,19)*dpr,alpha:rnd(.6,1),color:colors[i%4]});
+  }
+  if(s.particles.length>120) s.particles.splice(0,s.particles.length-120);
+}
+function glowingHeart(ctx,age) {
+  const beat=1+.085*Math.sin(age*.019)*clamp((age-250)/150);
+  ctx.scale(beat,beat);
+  const pink=ctx.createRadialGradient(-.45,-.65,.03,0,0,1.16);
+  pink.addColorStop(0,'#fff0f4');
+  pink.addColorStop(.32,'#ff9cbd');
+  pink.addColorStop(.73,'#f54e85');
+  pink.addColorStop(1,'#be295b');
+  ctx.fillStyle=pink;
+  ctx.fill(shapes.hearts);
+  ctx.strokeStyle='#ffe6ee';
+  ctx.lineWidth=.018;
+  ctx.stroke(shapes.hearts);
+  ctx.lineWidth=.054;
+  ctx.strokeStyle='#fff9f5dc';
+  ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(-.83,-.38);
+  ctx.quadraticCurveTo(-.79,-.71,-.48,-.73);
+  ctx.stroke();
+  ctx.fillStyle='#fffaf2';
+  star(ctx,.52,-.55,.15);
+}
+function flower(ctx,age) {
+  ctx.rotate(age*.00024);
+  for(let ring=0;ring<2;ring++){
+    const petal=ctx.createLinearGradient(0,0,0,-1);
+    petal.addColorStop(0,ring?'#f27b7b':'#a5529b');
+    petal.addColorStop(.58,ring?'#ffafbb':'#e6a8ed');
+    petal.addColorStop(1,ring?'#fff2dd':'#fff3ff');
+    ctx.fillStyle=petal;
+    ctx.strokeStyle='#fff8edb3';
+    ctx.lineWidth=.012;
+    for(let i=0;i<8;i++){
+      const open=clamp((age-ring*160-i*25)/420);
+      if(!open) continue;
+      ctx.save();
+      ctx.rotate((i+ring*.5)*Math.PI/4);
+      const length=(ring?.71:1)*(1-(1-open)**3);
+      ctx.scale(length*(.55+.45*open),length);
+      ctx.fill(shapes.bloom);
+      ctx.stroke(shapes.bloom);
+      ctx.restore();
+    }
+  }
+  const gold=ctx.createRadialGradient(-.05,-.08,0,0,0,.2);
+  gold.addColorStop(0,'#fffddd');
+  gold.addColorStop(.55,'#ffdb71');
+  gold.addColorStop(1,'#ef9356');
+  ctx.fillStyle=gold;
+  ctx.beginPath();ctx.arc(0,0,.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff5c4';
+  for(let i=0;i<16;i++){
+    ctx.rotate(Math.PI/8);
+    ctx.beginPath();ctx.arc(.155,0,.013,0,Math.PI*2);ctx.fill();
+  }
+}
+function drawPop(ctx,pop,age) {
+  const isHeart=pop.kind==='hearts';
+  const rise=clamp(age/370)-1,fade=clamp((age-scatterAt)/(popDuration-scatterAt));
+  const radius=Math.min(118*dpr,Math.min(W,H)*.16)*(1+2.6*rise**3+1.6*rise**2+.32*fade);
+  if(radius<=0) return;
+  ctx.save();
+  ctx.translate(pop.x,pop.y);
+  ctx.scale(radius,radius);
+  ctx.globalAlpha=clamp(age/120)*(1-fade);
+  const halo=ctx.createRadialGradient(0,0,.4,0,0,1.65);
+  halo.addColorStop(0,isHeart?'#ff92bddd':'#ffd5ffdd');
+  halo.addColorStop(1,'#ffedf100');
+  ctx.fillStyle=halo;
+  ctx.fillRect(-1.65,-1.65,3.3,3.3);
+  ctx.fillStyle='#fffbea';
+  for(let i=0;i<9;i++){
+    const angle=i*2*Math.PI/9+age*.00032;
+    star(ctx,1.26*Math.cos(angle),1.26*Math.sin(angle),.066+.044*Math.sin(age*.009+i*3));
+  }
+  if(isHeart) glowingHeart(ctx,age);
+  else flower(ctx,age);
+  ctx.restore();
+}
+function magic(s,now) {
+  const ctx=screenCtx;
+  if(s.pop){
+    const age=now-s.pop.born;
+    if(age>=popDuration) s.pop=null;
+    else drawPop(ctx,s.pop,age);
+  }
+  for(let i=s.particles.length-1;i>=0;i--){
+    const p=s.particles[i], t=(now-p.born)/p.life;
+    if(t<0) continue;
+    if(t>=1){s.particles.splice(i,1);continue}
+    const petal=p.kind==='petals', wave=Math.sin(p.phase+t*9);
+    const spread=1-(1-t)**3;
+    ctx.save();
+    ctx.translate(p.x+p.dx*spread+wave*(petal?36:12)*dpr*t,
+      p.y-p.dy*(petal?spread-t*t*.78:t**.72));
+    ctx.rotate(p.spin*t+wave*(petal?1:.26));
+    ctx.scale(p.r*(petal?.65+.28*wave:1),p.r);
+    ctx.fillStyle=p.color;
+    ctx.globalAlpha=p.alpha*clamp(t*12)*clamp((1-t)*2.4);
+    ctx.shadowColor=p.color;
+    ctx.shadowBlur=7*dpr;
+    ctx.fill(shapes[p.kind]);
+    ctx.restore();
+  }
+}
+const cdn='https://cdn.jsdelivr.net/npm/@mediapipe/';
+const vision=cdn+'tasks-vision@0.10.22-rc.20250304';
+const selfie='https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite';
+const segmentInput=layer(),mask=layer(),softMask=layer(),person=layer();
+// The legacy trackers still upload frames through WebGL with CPU inference.
+// Run the same MediaPipe model families on TensorFlow.js WASM when that fails.
+// This function is serialized into a dedicated worker, with no page globals.
+async function softwareWorker(){
+  const cdn='https://cdn.jsdelivr.net/npm/';
+  const tfBase=cdn+'@tensorflow/';
+  const wasm=tfBase+'tfjs-backend-wasm@4.22.0/dist/';
+  importScripts(tfBase+'tfjs@4.22.0/dist/tf.min.js',wasm+'tf-backend-wasm.min.js');
+  tf.wasm.setWasmPaths(wasm);
+  if(!await tf.setBackend('wasm')) throw Error('WASM unavailable');
+  await tf.ready();
+
+  const models={};
+  async function load(key,name,version,make){
+    try{
+      importScripts(cdn+'@tensorflow-models/'+name+'@'+version+'/dist/'+name+'.min.js');
+      models[key]=await make();
+    }catch(err){postMessage({failed:key,error:String(err)})}
+  }
+  const options={runtime:'tfjs'};
+  await Promise.all([
+    load('hands','hand-pose-detection','2.0.1',()=>handPoseDetection.createDetector(
+      handPoseDetection.SupportedModels.MediaPipeHands,{...options,modelType:'lite',maxHands:2})),
+    load('face','face-detection','1.0.3',()=>faceDetection.createDetector(
+      faceDetection.SupportedModels.MediaPipeFaceDetector,{...options,modelType:'short',maxFaces:1})),
+    load('seg','body-segmentation','1.0.2',()=>bodySegmentation.createSegmenter(
+      bodySegmentation.SupportedModels.MediaPipeSelfieSegmentation,{...options,modelType:'landscape'}))
+  ]);
+  if(!Object.keys(models).length) throw Error('No vision models loaded');
+
+  async function run(key,detect){
+    try{return await detect(models[key])}
+    catch(err){
+      delete models[key];
+      postMessage({failed:key,error:String(err)});
+    }
+  }
+  async function alpha(model,frame){
+    const [person]=await model.segmentPeople(frame);
+    const rgba=await person.mask.toTensor();
+    try{
+      const data=rgba.dataSync();
+      const values=new Float32Array(data.length/4);
+      for(let i=0;i<values.length;i++) values[i]=data[i*4+3];
+      return values;
+    }finally{rgba.dispose()}
+  }
+  self.onmessage=async ({data:{image,findFace}})=>{
+    const {width,height}=image;
+    const normalize=p=>({x:p.x/width,y:p.y/height});
+    let frame;
+    try{
+      frame=tf.browser.fromPixels(image);
+      const result={width,height};
+      if(models.hands) result.hands=await run('hands',async model=>
+        (await model.estimateHands(frame)).map(hand=>hand.keypoints.map(normalize)));
+      if(models.face && findFace) result.mouth=await run('face',async model=>{
+        const [face]=await model.estimateFaces(frame);
+        if(face) return normalize(face.keypoints[3]);
+      });
+      if(models.seg) result.mask=await run('seg',model=>alpha(model,frame));
+      postMessage(result,result.mask?[result.mask.buffer]:[]);
+    }catch(err){postMessage({fatal:String(err)})}
+    finally{frame?.dispose()}
+  };
+  postMessage({ready:true});
+}
+function releaseModels(s){
+  clearTimeout(s.loadTimeout);
+  for(const model of [s.segmenter,s.hands?.model,s.face?.model]){
+    if(!model) continue;
+    try{Promise.resolve(model.close()).catch(err=>console.warn('Model close',err))}
+    catch(err){console.warn('Model close',err)}
+  }
+  s.segmenter=s.hands=s.face=null;
+  for(const host of s.hosts) host.remove();
+  s.hosts=[];
+}
+function useSoftware(s){
+  if(session!==s || s.software) return;
+  const cpu=s.software={time:-1,sent:-Infinity,busy:false,ready:false};
+  releaseModels(s);
+  s.seg='loading';
+  s.pen=s.palm=null;
+  s.count=0;
+  s.heart=heartState();
+  for(const key of ['seg','hands','face']) message(s,key,'');
+  message(s,'cpu','Loading software tracking…');
+  function failed(error){
+    if(session!==s || cpu.failed) return;
+    console.warn('Software tracking',error);
+    clearTimeout(s.loadTimeout);
+    cpu.worker?.terminate();
+    cpu.failed=true;
+    cpu.ready=false;
+    s.seg='unavailable';
+    s.pen=s.palm=null;
+    s.count=0;
+    message(s,'cpu','Tracking unavailable. Check your connection and restart the mirror. Hold Space to fog.');
+  }
+  try{
+    const src='('+softwareWorker.toString()+')().catch(e=>postMessage({fatal:String(e)}))';
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+    try{cpu.worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+    cpu.ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+    cpu.worker.onerror=e=>failed(e.message);
+    s.loadTimeout=setTimeout(()=>failed('Load timeout'),30000);
+    cpu.worker.onmessage=({data})=>{
+      if(session!==s || cpu.failed) return;
+      if(data.fatal) return failed(data.fatal);
+      if(data.failed){
+        if(data.failed==='seg'){
+          console.warn(data.failed,data.error);
+          s.seg='unavailable';
+          message(s,'seg','Virtual background unavailable. Using your camera background.');
+        }else trackingFailure(s,data.failed,data.error);
+        return;
+      }
+      if(data.ready){
+        clearTimeout(s.loadTimeout);
+        cpu.ready=true;
+        message(s,'cpu','');
+        return;
+      }
+      cpu.busy=false;
+      if(data.hands) receiveHands(s,data.hands);
+      if(data.mouth) s.target=project(data.mouth,rect);
+      if(data.mask) receiveMask(s,data.mask,data.width,data.height);
+    };
+  }catch(err){failed(err)}
+}
+function softwareFrame(s,now){
+  const cpu=s.software;
+  // Keep the request pending if the worker is still processing the last frame.
+  if(s.frames%faceInterval===0) cpu.findFace=true;
+  if(!cpu.ready || cpu.busy || cpu.time===video.currentTime || now-cpu.sent<50) return;
+  const scale=Math.min(1,384/Math.max(video.videoWidth,video.videoHeight));
+  const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);
+  const ctx=cpu.ctx;
+  if(ctx.canvas.width!==w || ctx.canvas.height!==h){
+    ctx.canvas.width=w;
+    ctx.canvas.height=h;
+  }
+  ctx.drawImage(video,0,0,w,h);
+  const image=ctx.getImageData(0,0,w,h);
+  cpu.time=video.currentTime;
+  cpu.sent=now;
+  cpu.busy=true;
+  cpu.worker.postMessage({image,findFace:cpu.findFace},[image.data.buffer]);
+  cpu.findFace=false;
+}
+function receiveHands(s,landmarks){
+  handsResult(s,landmarks.map(lm=>handInfo(lm.map(p=>project(p,rect)))),performance.now());
+}
+function segmentFailure(s,err){
+  if(session!==s || s.software || s.seg==='unavailable') return;
+  if(graphicsFailure(err)) return useSoftware(s);
+  console.error('Segmentation',err);
+  s.seg='unavailable';
+  s.segmenter?.close();
+  s.segmenter=null;
+  message(s,'seg','Virtual background unavailable. Using your camera background.');
+}
+async function startSegmentation(s) {
+  s.seg='loading';
+  message(s,'seg','Preparing virtual background…');
+  try{
+    // Reuse the probe canvas for segmentation, so testing doesn't consume
+    // an extra graphics context on devices near their context limit.
+    const canvas=document.createElement('canvas');
+    if(!supportsVisionCanvas(canvas)) return useSoftware(s);
+    canvas.addEventListener('webglcontextlost',()=>useSoftware(s),{once:true});
+    const {FilesetResolver,ImageSegmenter}=await import(vision+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(vision+'/wasm');
+    if(session!==s || s.software || s.seg==='unavailable') return;
+    const model=await ImageSegmenter.createFromOptions(files,{
+      canvas,
+      baseOptions:{modelAssetPath:selfie,delegate:'CPU'},runningMode:'VIDEO',
+      outputConfidenceMasks:true,outputCategoryMask:false
+    });
+    if(session!==s || s.software || s.seg==='unavailable'){model.close();return}
+    s.segmenter=model;
+    s.segTime=-1;
+    s.segFrame=-1;
+  }catch(err){segmentFailure(s,err)}
+}
+function receiveMask(s,values,w,h){
+  if(!s.alpha || s.alpha.width!==w || s.alpha.height!==h){
+    for(const ctx of [mask,softMask]){
+      ctx.canvas.width=w;
+      ctx.canvas.height=h;
+    }
+    s.alpha=mask.createImageData(w,h);
+  }
+  const pixels=s.alpha.data;
+  for(let i=0,k=3;i<values.length;i++,k+=4){
+    const v=clamp((values[i]-.18)/.6);
+    const fresh=255*v*v*(3-2*v);
+    const follow=s.seg!=='active'?1:Math.abs(fresh-pixels[k])>85?.88:.57;
+    pixels[k]+=(fresh-pixels[k])*follow;
+  }
+  mask.putImageData(s.alpha,0,0);
+  softMask.clearRect(0,0,w,h);
+  softMask.filter='blur(1.15px)';
+  softMask.drawImage(mask.canvas,0,0);
+  if(s.seg!=='active'){
+    message(s,'seg','');
+    s.seg='active';
+  }
+}
+function segment(s,now) {
+  if(!s.segmenter || now-s.segTime<48 || s.segFrame===video.currentTime) return;
+  const scale=Math.min(1,(s.slow?256:384)/Math.max(video.videoWidth,video.videoHeight));
+  const w=Math.round(video.videoWidth*scale),h=Math.round(video.videoHeight*scale);
+  if(segmentInput.canvas.width!==w || segmentInput.canvas.height!==h){
+    segmentInput.canvas.width=w;
+    segmentInput.canvas.height=h;
+  }
+  segmentInput.drawImage(video,0,0,w,h);
+  s.segTime=now;
+  s.segFrame=video.currentTime;
+  try{
+    const start=performance.now();
+    s.segmenter.segmentForVideo(segmentInput.canvas,now,out=>{
+      const result=out.confidenceMasks[0];
+      receiveMask(s,result.getAsFloat32Array(),result.width,result.height);
+    });
+    if(performance.now()-start>32 && s.frames>50) s.slow=true;
+  }catch(err){segmentFailure(s,err)}
+}
+function compose(s,now,dt) {
+  segment(s,now);
+  if(s.seg!=='active'){
+    camera(screenCtx);
+    return;
+  }
+  atmosphere(s,now,dt);
+  camera(person);
+  person.save();
+  person.globalCompositeOperation='destination-in';
+  person.translate(W,0);
+  person.scale(-1,1);
+  person.drawImage(softMask.canvas,rect.x,rect.y,rect.w,rect.h);
+  person.restore();
+  screenCtx.drawImage(person.canvas,0,0);
+}
+function loadScript(doc,url) {
+  return new Promise((resolve,reject)=>{
+    const script=doc.createElement('script');
+    script.src=url;
+    script.crossOrigin='anonymous';
+    script.onload=resolve;
+    script.onerror=()=>reject(new Error('Could not load '+url));
+    doc.head.append(script);
+  });
+}
+// Each legacy build uses the same global WASM loader names. Give each its
+// own blank, local document so it cannot replace another model's loader.
+async function tracker(s,key,path,file,modelName,options,receive) {
+  const base=cdn+path+'/';
+  const host=document.createElement('iframe');
+  host.hidden=true;
+  document.body.append(host);
+  s.hosts.push(host);
+  try{
+    await loadScript(host.contentDocument,base+file+'.js');
+    if(session!==s || s.software) return;
+    const Model=host.contentWindow[modelName];
+    // A later context request can fail even if the first one succeeded.
+    // Convert the legacy library's blocking alert into a recoverable error
+    // only inside its private frame.
+    const notify=host.contentWindow.alert.bind(host.contentWindow);
+    host.contentWindow.alert=text=>{
+      if(/failed to create webgl canvas context/i.test(text)) throw Error(text);
+      notify(text);
+    };
+    const model=new Model({locateFile:f=>base+f});
+    // Avoid GPU inference stalls when WebGL is backed by software.
+    model.setOptions({...options,useCpuInference:true});
+    model.onResults(res=>{if(session===s && !s.software) receive(res)});
+    await model.initialize();
+    if(session!==s || s.software) return;
+    const inputFrame=host.contentDocument.createElement('canvas').getContext('2d');
+    const scale=Math.min(1,(key==='hands'?576:320)/Math.max(video.videoWidth,video.videoHeight));
+    inputFrame.canvas.width=Math.round(video.videoWidth*scale);
+    inputFrame.canvas.height=Math.round(video.videoHeight*scale);
+    s[key]={model,inputFrame,busy:false,time:-1};
+  }catch(err){if(!s.software) trackingFailure(s,key,err)}
+}
+function trackingFailure(s,key,err) {
+  if(session!==s) return;
+  if(!s.software && graphicsFailure(err)) return useSoftware(s);
+  console.warn(key,err);
+  if(s[key]) s[key].failed=true;
+  if(key==='hands'){s.pen=s.palm=null;s.count=0}
+  message(s,key,key==='hands'?'Hand tracking unavailable.':'Face tracking unavailable. Fog will appear near the center.');
+}
+function startTracking(s) {
+  if(session!==s || s.trackingStarted || s.software) return;
+  s.trackingStarted=true;
+  clearTimeout(s.loadTimeout);
+  tracker(s,'hands','hands@0.4.1675469240','hands','Hands',
+    {maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.55},
+    res=>receiveHands(s,res.multiHandLandmarks||[]));
+  tracker(s,'face','face_detection@0.4.1646425229','face_detection','FaceDetection',
+    {model:'short',minDetectionConfidence:.5},res=>{
+      const mouth=res.detections?.[0]?.landmarks?.[3];
+      if(mouth) s.target=project(mouth,rect);
+    });
+}
+async function infer(s,key) {
+  const t=s[key];
+  if(!t || t.failed || t.busy || t.time===video.currentTime) return;
+  t.time=video.currentTime;
+  t.busy=true;
+  try{
+    const ctx=t.inputFrame;
+    ctx.drawImage(video,0,0,ctx.canvas.width,ctx.canvas.height);
+    await t.model.send({image:ctx.canvas});
+  }
+  catch(err){if(!s.software) trackingFailure(s,key,err)}
+  finally{t.busy=false}
+}
+function debug(s,now) {
+  if($('debug').hidden || now-s.debugTime<150) return;
+  s.debugTime=now;
+  $('stats').textContent=[
+    'FPS '+s.fps.toFixed(1),'Hands '+s.count,
+    'Gesture '+(s.heart.candidate?'Heart':s.pen?'Pointing':s.palm?.active?'Wiping':s.palm?'Open palm':'Idle'),
+    'Heart candidate '+s.heart.candidate+' · hold '+Math.round(s.heart.held)+' ms',
+    'Cooldown '+Math.max(0,Math.round(s.heart.until-now))+' ms',
+    'Particles '+(s.particles.length+(s.mode==='clear'?0:s.drops.length))+' ('+s.particles.length+' magic)',
+    'Vision '+(s.software?'Software (WASM)':'WebGL')+' · segmentation '+s.seg,
+    'Mic '+s.breath.level.toFixed(4)+' / floor '+s.breath.floor.toFixed(4),
+    'Threshold '+s.breath.threshold.toFixed(4)+' · held '+s.breath.held+' ms',
+    'Blowing '+(s.breath.strength?'yes':'no'),
+    s.city.name+' · '+s.zone,
+    s.local+' · '+s.time+' · '+s.mode,
+    'Last weather '+(s.updated?s.updated.toISOString():'unavailable')
+  ].join('\n');
+}
+function frame(s,now) {
+  if(session!==s) return;
+  const dt=Math.min(.2,Math.max(.001,(now-s.last)/1000));
+  s.last=now;
+  s.frames++;
+  s.windowFrames++;
+  if(now-s.fpsStart>=600){
+    s.fps=s.windowFrames*1000/(now-s.fpsStart);
+    s.fpsStart=now;
+    s.windowFrames=0;
+  }
+  if(video.readyState>=2) {
+    // Leave spare render frames for the pen and particles on slower laptops.
+    const handInterval=s.fps<28?85:s.fps<40?64:32;
+    if(s.software) softwareFrame(s,now);
+    else{
+      if(now-s.lastHands>=handInterval){infer(s,'hands');s.lastHands=now}
+      if(s.frames%faceInterval===0) infer(s,'face');
+    }
+    compose(s,now,dt);
+  }
+  if(s.palm && now-s.palm.seen>PALM.graceMs) s.palm=null;
+  if(s.pen && now-s.pen.seen>250) s.pen=null;
+  draw(s);
+  condensation(s);
+  magic(s,now);
+  if(s.pen){
+    screenCtx.save();
+    screenCtx.fillStyle='white';
+    screenCtx.shadowColor='#fff6aa';
+    screenCtx.shadowBlur=12*dpr;
+    star(screenCtx,s.pen.star.x,s.pen.star.y,11*dpr);
+    screenCtx.restore();
+  }
+  debug(s,now);
+  s.raf=requestAnimationFrame(t=>frame(s,t));
+}
+function stop() {
+  const s=session;
+  if(!s) return;
+  session=null;
+  endWeather(s);
+  cancelSearch();
+  $('timeMode').value=$('weatherMode').value='';
+  $('startText').textContent='Start';
+  input.disabled=false;
+  $('cancel').hidden=true;
+  choose(s.city);
+  cancelAnimationFrame(s.raf);
+  s.software?.worker?.terminate();
+  for(const stream of s.streams) stream.getTracks().forEach(track=>track.stop());
+  video.srcObject=null;
+  s.mic?.port.close();
+  s.mic?.disconnect();
+  s.audio?.close();
+  releaseModels(s);
+  $('hud').hidden=$('mirror').hidden=$('debug').hidden=true;
+  $('welcome').hidden=false;
+  $('start').disabled=false;
+  $('status').textContent='';
+  screenCtx.clearRect(0,0,W,H);
+}
+async function device(s,options) {
+  const stream=await navigator.mediaDevices.getUserMedia(options);
+  if(session!==s){
+    stream.getTracks().forEach(track=>track.stop());
+    return null;
+  }
+  s.streams.push(stream);
+  return stream;
+}
+// Measure continuous audio even when vision inference delays rendering. Only
+// level readings leave this processor. Its output stays silent.
+function installMeter(){
+  class Meter extends AudioWorkletProcessor {
+    constructor(options){
+      super();
+      this.size=Math.round(sampleRate*options.processorOptions.windowMs/1000);
+      this.count=this.energy=0;
+    }
+    process(inputs){
+      const samples=inputs[0][0];
+      if(!samples) return true;
+      for(let i=0;i<samples.length;i++){
+        this.energy+=samples[i]*samples[i];
+        if(++this.count===this.size){
+          this.port.postMessage(Math.sqrt(this.energy/this.size));
+          this.count=this.energy=0;
+        }
+      }
+      return true;
+    }
+  }
+  registerProcessor('fog-meter',Meter);
+}
+async function microphone(s) {
+  function unavailable(){
+    if(session!==s) return;
+    s.breath=breathState();
+    s.mic?.port.close();
+    s.mic?.disconnect();
+    message(s,'mic','Microphone unavailable. Hold Space to fog.');
+  }
+  try{
+    const stream=await device(s,{audio:{noiseSuppression:false,echoCancellation:false,autoGainControl:false}});
+    if(!stream) return;
+    s.audio=new AudioContext();
+    await s.audio.resume();
+    if(session!==s) return;
+    const url=URL.createObjectURL(new Blob(['('+installMeter.toString()+')()'],{type:'text/javascript'}));
+    try{await s.audio.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
+    if(session!==s) return;
+    const track=stream.getAudioTracks()[0];
+    if(track.readyState==='ended') return unavailable();
+    track.onended=unavailable;
+    track.onmute=()=>{s.breath.started=false;s.breath.held=s.breath.strength=0};
+    s.mic=new AudioWorkletNode(s.audio,'fog-meter',{processorOptions:{windowMs:BREATH.windowMs}});
+    s.mic.onprocessorerror=unavailable;
+    message(s,'mic','Calibrating microphone… Wait 2 seconds before blowing.');
+    s.mic.port.onmessage=({data:level})=>{
+      if(session!==s || track.muted) return;
+      const calibrating=!!s.breath.calibration;
+      breathSample(s.breath,level,performance.now()-s.keyTime<300);
+      if(calibrating && !s.breath.calibration) message(s,'mic','');
+    };
+    s.audio.createMediaStreamSource(stream).connect(s.mic).connect(s.audio.destination);
+  }catch(error){
+    console.warn(error);
+    unavailable();
+  }
+}
+async function start() {
+  if(session) return;
+  if(!navigator.mediaDevices?.getUserMedia || location.protocol==='file:'){
+    $('status').textContent='Open this page on localhost or HTTPS to use your camera.';
+    return;
+  }
+  const s=session={messages:{},streams:[],hosts:[],heart:heartState(),particles:[],drops:weatherParticles(),rainShade:0,keyTime:performance.now(),frames:0,fps:0,
+    count:0,breath:breathState(),lastHands:0,debugTime:0,windowFrames:0};
+  $('messages').hidden=true;
+  $('start').disabled=true;
+  input.disabled=true;
+  $('status').textContent='Getting weather and waiting for camera access…';
+  const weatherReady=selectCity(s,selection);
+  try{
+    const stream=await device(s,{video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080}}});
+    if(!stream) return;
+    stream.getVideoTracks()[0].onended=()=>{
+      if(session===s){stop();$('status').textContent='Camera disconnected. Reconnect it and start again.'}
+    };
+    video.srcObject=stream;
+    $('status').textContent='Preparing your mirror…';
+    await Promise.all([video.play(),weatherReady]);
+    if(session!==s) return;
+    input.disabled=false;
+    resize(s);
+    $('welcome').hidden=true;
+    $('hud').hidden=$('mirror').hidden=false;
+    microphone(s);
+    // Stagger cold starts to avoid compiling all three WASM engines together.
+    s.loadTimeout=setTimeout(()=>{
+      segmentFailure(s,new Error('Background model loading timed out'));
+      startTracking(s);
+    },18000);
+    startSegmentation(s).then(()=>startTracking(s));
+    s.fpsStart=s.last=performance.now();
+    s.raf=requestAnimationFrame(now=>frame(s,now));
+  }catch(err){
+    if(session!==s) return;
+    console.error(err);
+    stop();
+    $('status').textContent=err.name==='NotAllowedError'?'Camera access was denied. Allow camera access in site settings and try again.':'Camera unavailable. Connect a camera, close other camera apps and try again.';
+  }
+}
+let selection=null, searchTimer, searchRequest;
+const input=$('city'), results=$('results');
+function cancelSearch() {
+  clearTimeout(searchTimer);
+  searchRequest?.abort();
+  searchRequest=null;
+  results.replaceChildren();
+}
+function choose(city) {
+  cancelSearch();
+  selection=city;
+  input.value=[city.name,city.admin1,city.country].filter(Boolean).join(', ');
+  $('status').textContent='';
+  $('start').focus();
+}
+async function request(url,params,controller) {
+  const timeout=setTimeout(()=>controller.abort('timeout'),9000);
+  try{
+    const response=await fetch(url+'?'+new URLSearchParams(params),{signal:controller.signal,credentials:'omit'});
+    if(!response.ok) throw Error('HTTP '+response.status);
+    return await response.json();
+  }finally{clearTimeout(timeout)}
+}
+async function search() {
+  cancelSearch();
+  const name=input.value.trim();
+  if(name.length<2){
+    $('status').textContent='Enter at least two characters to find a city.';
+    input.focus();
+    return;
+  }
+  $('status').textContent='Finding cities…';
+  const controller=searchRequest=new AbortController();
+  try{
+    const data=await request('https://geocoding-api.open-meteo.com/v1/search',
+      {name,count:5,language:'en',format:'json'},controller);
+    if(searchRequest!==controller) return;
+    const matches=parseCities(data);
+    $('status').textContent=matches.length?'':'No cities found. Check the spelling or try a nearby city.';
+    for(const city of matches){
+      const button=document.createElement('button');
+      button.type='button';
+      button.textContent=[city.name,city.admin1,city.country].filter(Boolean).join(', ');
+      button.onclick=()=>choose(city);
+      results.append(button);
+    }
+  }catch(err){
+    if(searchRequest!==controller) return;
+    console.warn(err);
+    $('status').textContent='City search is unavailable. Check your connection and try again.';
+  }finally{if(searchRequest===controller) searchRequest=null}
+}
+input.oninput=()=>{
+  cancelSearch();
+  selection=null;
+  $('status').textContent='';
+  if(input.value.trim().length>=2) searchTimer=setTimeout(search,360);
+};
+input.onfocus=()=>{if(selection) input.select()};
+$('form').onkeydown=e=>{
+  if(!results.children.length || e.isComposing) return;
+  if(e.key==='Escape'){
+    e.stopPropagation();
+    cancelSearch();
+    input.focus();
+  }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();
+    const direction=e.key==='ArrowDown'?1:-1;
+    const list=[input,...results.children];
+    list[(list.indexOf(e.target)+direction+list.length)%list.length].focus();
+  }else if(e.target===input && e.key==='Enter'){
+    e.preventDefault();
+    results.firstChild.click();
+  }
+};
+function updateCity(s) {
+  s.local=cityTime(s.zone);
+  s.time=$('timeMode').value || getTimeOfDay(Number(s.local.slice(0,2)));
+  s.mode=$('weatherMode').value || (s.current?classifyWeather(s.current):'clear');
+  $('place').textContent=[s.city.name,s.city.country].filter(Boolean).join(', ');
+  $('reading').textContent=s.local+(s.current?' · '+Math.round(s.current.temperature_2m)+'°C · '+
+    s.mode[0].toUpperCase()+s.mode.slice(1):'');
+}
+async function forecast(s) {
+  s.fetch?.abort();
+  const controller=s.fetch=new AbortController();
+  $('retry').hidden=true;
+  $('weatherStatus').textContent='Getting weather…';
+  try{
+    const data=await request('https://api.open-meteo.com/v1/forecast',{
+      latitude:s.city.latitude,longitude:s.city.longitude,
+      current:'temperature_2m,weather_code,rain,showers,snowfall',timezone:'auto'
+    },controller);
+    if(session!==s || s.fetch!==controller) return;
+    s.current=parseWeather(data);
+    // Forecast grids can use a neighboring IANA zone. Keep the chosen city's zone.
+    s.zone=s.city.timezone;
+    s.updated=new Date();
+    $('weatherStatus').textContent='';
+  }catch(err){
+    if(session!==s || s.fetch!==controller) return;
+    console.warn(err);
+    $('weatherStatus').textContent=s.current?'Weather may be outdated.':'Weather unavailable.';
+    $('retry').hidden=false;
+  }
+  updateCity(s);
+}
+function endWeather(s) {
+  clearTimeout(s.minute);
+  clearInterval(s.refresh);
+  s.fetch?.abort();
+  s.fetch=null;
+}
+function selectCity(s,city){
+  endWeather(s);
+  if(!s.city || s.city.latitude!==city.latitude || s.city.longitude!==city.longitude){
+    s.current=s.updated=null;
+  }
+  s.city=city;
+  s.zone=city.timezone;
+  function tick(){
+    updateCity(s);
+    s.minute=setTimeout(tick,60010-Date.now()%60000);
+  }
+  tick();
+  s.refresh=setInterval(()=>forecast(s),900000);
+  return forecast(s);
+}
+function editing(open){
+  cancelSearch();
+  $('welcome').hidden=!open;
+  $('hud').hidden=open;
+  $('status').textContent='';
+  $('start').disabled=false;
+  $('startText').textContent='Update city';
+  $('cancel').hidden=false;
+  if(open){
+    session.space=false;
+    input.focus();
+    input.select();
+  }else{
+    choose(session.city);
+  }
+}
+$('change').onclick=()=>editing(true);
+$('cancel').onclick=()=>editing(false);
+$('retry').onclick=()=>forecast(session);
+$('timeMode').onchange=$('weatherMode').onchange=()=>updateCity(session);
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  if(!selection){
+    if(results.firstChild){results.firstChild.focus();return}
+    if(!searchRequest) search();
+    return;
+  }
+  if(!session){start();return}
+  if(!session.ready) return;
+  const s=session;
+  selectCity(s,selection);
+  editing(false);
+};
+$('clear').onclick=()=>fog.clearRect(0,0,W,H);
+$('exit').onclick=stop;
+$('hud').addEventListener('click',event=>{
+  if(event.detail && event.target.matches('button')) event.target.blur();
+});
+for(const type of ['hearts','petals']){
+  $(type).onclick=()=>burst(session,{x:W/2,y:H*.62},type,performance.now());
+}
+window.onpagehide=stop;
+window.onresize=()=>{
+  if(session?.ready) resize(session);
+  clearTimeout(backdropTimer);
+  backdropTimer=setTimeout(welcomeScene,180);
+};
+window.onblur=()=>{if(session) session.space=false};
+window.onkeyup=e=>{if(session && e.code==='Space') session.space=false};
+window.onkeydown=e=>{
+  const s=session;
+  if(!s) return;
+  s.keyTime=performance.now();
+  s.breath.started=false;
+  s.breath.held=s.breath.strength=0;
+  if(s.ready && !$('welcome').hidden){
+    if(e.key==='Escape') editing(false);
+    return;
+  }
+  if(e.key==='Escape'){stop();return}
+  if(!s.ready || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(e.code==='Space' && !e.target.matches('select,button:focus-visible')){
+    e.preventDefault();
+    s.space=true;
+  }
+  if(e.repeat) return;
+  switch(e.key.toLowerCase()){
+    case 'c': $('clear').click();break;
+    case 'd': $('debug').hidden=!$('debug').hidden;break;
+  }
+};
+</script>
+</html>
