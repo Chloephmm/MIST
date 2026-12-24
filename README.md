@@ -1,5 +1,7 @@
 # Fog Mirror
 
+**[Try Fog Mirror online](https://fog-mirror-red.vercel.app/)**
+
 A live, mirrored camera view over a changing mountain lake. Blow toward the microphone to mist the glass, point with your index finger to draw, sweep an open palm to wipe, or form a two-handed heart to reveal a glowing heart or a blooming flower.
 
 ## Run locally
